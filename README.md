@@ -46,7 +46,24 @@ This repository tracks our board configuration, patches prepared for upstream PR
 
 ## Building Armbian
 
+Requires Docker on a Linux host.
+
 ```bash
-./build_q2.sh          # full minimal image
-./build_q2.sh kernel   # kernel + DTB packages only
+git clone --depth=1 https://github.com/armbian/build
+
+# Until PRs #12087, #12088 and #12089 are merged into armbian/build:
+cd build
+git fetch origin pull/12087/head:pr12087 pull/12088/head:pr12088 pull/12089/head:pr12089
+git merge --no-edit pr12087 pr12088 pr12089
+cd ..
+
+./build_q2.sh          # full minimal .img (output in build/output/images/)
+./build_q2.sh uboot    # U-Boot .deb only
+./build_q2.sh kernel   # kernel + DTB .debs only
+```
+
+Once `#12087`, `#12088`, and `#12089` are merged, you can build directly from upstream `armbian/build`:
+
+```bash
+./compile.sh BOARD=qidi-q2 BRANCH=current RELEASE=bookworm BUILD_DESKTOP=no BUILD_MINIMAL=yes KERNEL_CONFIGURE=no
 ```
