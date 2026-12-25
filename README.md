@@ -1,7 +1,7 @@
 # Qidi Q2 (`X-9-1` / RK3308B-S) — Mainline Armbian & Klipper
 
 > [!WARNING]
-> **Use at your own risk.** Flashing a custom bootloader, OS image, or Katapult/Klipper MCU firmware can brick your printer if something goes wrong. Always take a full eMMC backup first and make sure you know how to recover via Rockchip Maskrom (`rkdeveloptool`) and ST-Link (`0x08000000`) for the MCUs.
+> **Use at your own risk.** Flashing a custom bootloader, OS image, or Katapult/Klipper MCU firmware can brick your printer if something goes wrong. Always take a full eMMC backup first and make sure you know how to recover/return to stock using the original Qidi `1.0.1` firmware via Rockchip Maskrom (`rkdeveloptool`) and ST-Link (`0x08000000`) for the MCUs.
 
 Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainline **U-Boot `v2026.10`**, and mainline **Klipper (`f80637c`) + Moonraker + Fluidd + uStreamer** running on the **Qidi Q2** (`X-9-1`, PCB `v 1.0.1 0505`, RK3308B-S, 512 MiB DRAM, 32 GB / 29.14 GiB eMMC).
 
