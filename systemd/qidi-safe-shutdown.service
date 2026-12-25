@@ -1,0 +1,14 @@
+[Unit]
+Description=Cool down Qidi Q2 extruder before Linux poweroff
+After=network.target klipper.service moonraker.service
+Wants=klipper.service moonraker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/bin/qidi-safe-shutdown.sh
+TimeoutStopSec=330
+
+[Install]
+WantedBy=multi-user.target
