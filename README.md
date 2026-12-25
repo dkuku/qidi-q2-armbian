@@ -7,6 +7,7 @@ Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainlin
 
 This repository tracks our board configuration, patches prepared for upstream PRs, Klipper configuration, and hardware notes in one place.
 
+![HelixScreen on Qidi Q2 480x272 RGB display](images/helixscreen-q2.jpg)
 ![Armbian console on Qidi Q2 480x272 RGB display](images/armbian-console.jpg)
 
 ## Hardware notes (verified live)
