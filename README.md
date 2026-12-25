@@ -7,6 +7,8 @@ Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainlin
 
 This repository tracks our board configuration, patches prepared for upstream PRs, Klipper configuration, and hardware notes in one place.
 
+![Armbian console on Qidi Q2 480x272 RGB display](images/armbian-console.jpg)
+
 ## Hardware notes (verified live)
 
 - **SoC:** Rockchip `RK3308B-S` (`GRF_CHIP_TAG` `0xff000800 = 0x0003308c`)
