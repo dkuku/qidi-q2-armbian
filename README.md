@@ -1,6 +1,6 @@
 # Qidi Q2 (`X-9-1` / RK3308B-S) — Mainline Armbian & Klipper
 
-Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainline **U-Boot `v2026.07`**, and mainline **Klipper (`f80637c`) + Moonraker + Fluidd + uStreamer** running on the **Qidi Q2** (`X-9-1`, PCB `v 1.0.1 0505`, RK3308B-S, 512 MiB DRAM, 32 GB / 29.14 GiB eMMC).
+Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainline **U-Boot `v2026.10`**, and mainline **Klipper (`f80637c`) + Moonraker + Fluidd + uStreamer** running on the **Qidi Q2** (`X-9-1`, PCB `v 1.0.1 0505`, RK3308B-S, 512 MiB DRAM, 32 GB / 29.14 GiB eMMC).
 
 This repository tracks our board configuration, patches prepared for upstream PRs, Klipper configuration, and hardware notes in one place.
 
@@ -32,7 +32,7 @@ This repository tracks our board configuration, patches prepared for upstream PR
 - **Armbian (`armbian/build`):**
   1. `PR1` — `pinctrl-rockchip`: RK3308 `gmac-m0`/`gmac-m1` mux routes — [armbian/build#12087](https://github.com/armbian/build/pull/12087)
   2. `PR3` — `pinctrl-rockchip`: RK3308B/B-S `gpio2c0_sel_plus` mux — [armbian/build#12088](https://github.com/armbian/build/pull/12088)
-  3. `PR2` — `qidi-q2` board, DTS (`rk3308-qidi-q2.dts` with `vbus_host`), bootscript, and U-Boot `v2026.07` patches — [armbian/build#12089](https://github.com/armbian/build/pull/12089)
+  3. `PR2` — `qidi-q2` board, DTS (`rk3308-qidi-q2.dts` with `vbus_host`), bootscript, and U-Boot `v2026.10` patches — [armbian/build#12089](https://github.com/armbian/build/pull/12089)
 - **Linux (`torvalds/linux` / `linux-rockchip`):** `PR1`, `PR3` (generalized to `rk3308b_mux_recalced_data`), and `rk3308-qidi-q2.dts`
 - **U-Boot (`u-boot/u-boot`):** `qidi-q2-rk3308_defconfig` + `rk3308-qidi-q2-u-boot.dtsi`
 
