@@ -1,0 +1,12 @@
+# Armbian build worktree & generated artifacts
+build/
+*.img
+*.img.*
+*.deb
+*.tar
+*.tar.*
+*.zip
+*.bin
+*.raw
+*.log
+.DS_Store
