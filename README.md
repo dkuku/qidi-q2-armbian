@@ -20,7 +20,7 @@ This repository tracks our board configuration, patches prepared for upstream PR
 ## Repository layout
 
 - `klipper/config/` — calibrated mainline `printer.cfg` and `moonraker.conf`
-- `klipper/mcu_patches/` — the only 2 minimal MCU patches needed on top of unpatched mainline `Klipper3d/klipper` (`f80637c`):
+- `klipper/mcu_patches/` — the only 2 minimal MCU patches needed on top of unpatched mainline `Klipper3d/klipper` (`f80637c`), based on [MisterSheikh/Qidi_Q2_Mainline_Klipper](https://github.com/MisterSheikh/Qidi_Q2_Mainline_Klipper):
   - `0001-q2-gd32f425-usb.patch`
   - `0004-q2-gd32f303-spi2.patch`
 - `klipper/main_mcu.config`, `klipper/th_mcu.config` — Klipper `menuconfig` files for `mcu` and `THR`
