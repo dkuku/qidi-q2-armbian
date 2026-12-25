@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Daniel K <daniel.kuku@gmail.com>
-Date: Fri, 25 Dec 2026 13:45:00 +0100
+Date: Fri, 25 Dec 2026 14:46:00 +0100
 Subject: pinctrl: rockchip: handle rk3308b/b-s gpio2c0_sel_plus mux
 
 On RK3308B (chip tag 0x3308b) and RK3308B-S (0x3308c), GPIO2_C0
@@ -12,58 +12,101 @@ GRF_GPIO2C_IOMUX (offset 0x50, bits [1:0]).
 Mainline pinctrl-rockchip only writes offset 0x50 for RK3308, leaving
 GPIO2_C0 stuck as GPIO on RK3308B-S displays (dropping R7/128 completely).
 
-Check GRF_CHIP_TAG (0x800) for 0x3308b/0x3308c on RK3308 bank 2 pin
-RK_PC0 in both rockchip_get_mux() and rockchip_set_mux() and route the
-3-bit mux through GRF_SOC_CON15 (0x610) with bit 11 enabled.
+Cache the RK3308B/B-S detection once during rockchip_pinctrl_probe(),
+check bit 11 (sel_src_ctrl) before reading GRF_SOC_CON15 in
+rockchip_get_mux(), and route rockchip_set_mux() through GRF_SOC_CON15
+with bit 11 enabled.
 
 Signed-off-by: Daniel K <daniel.kuku@gmail.com>
 ---
- drivers/pinctrl/pinctrl-rockchip.c | 26 ++++++++++++++++++++++++++
- 1 file changed, 26 insertions(+)
+ drivers/pinctrl/pinctrl-rockchip.c | 40 ++++++++++++++++++++++++++++++++++++++
+ drivers/pinctrl/pinctrl-rockchip.h |  1 +
+ 2 files changed, 41 insertions(+)
 
 diff --git a/drivers/pinctrl/pinctrl-rockchip.c b/drivers/pinctrl/pinctrl-rockchip.c
 index 111111111111..222222222222 100644
 --- a/drivers/pinctrl/pinctrl-rockchip.c
 +++ b/drivers/pinctrl/pinctrl-rockchip.c
-@@ -1143,6 +1143,17 @@ static int rockchip_get_mux(struct rockchip_pin_bank *bank, int pin)
+@@ -544,6 +544,14 @@ static struct rockchip_mux_recalced_data rk3228_mux_recalced_data[] = {
+ 	},
+ };
+ 
++#define RK3308_GRF_CHIP_TAG		0x800
++#define RK3308B_CHIP_TAG		0x3308b
++#define RK3308BS_CHIP_TAG		0x3308c
++#define RK3308B_GRF_SOC_CON15		0x610
++#define RK3308B_GPIO2C0_SEL_SHIFT	8
++#define RK3308B_GPIO2C0_SEL_MASK	0x7
++#define RK3308B_GPIO2C0_SEL_SRC_CTRL	BIT(11)
++
+ static struct rockchip_mux_recalced_data rk3308_mux_recalced_data[] = {
+ 	{
+ 		/* gpio1b6_sel */
+@@ -1143,6 +1151,18 @@ static int rockchip_get_mux(struct rockchip_pin_bank *bank, int pin)
  	if (bank->recalced_mask & BIT(pin))
  		rockchip_get_recalced_mux(bank, pin, &reg, &bit, &mask);
  
-+	if (ctrl->type == RK3308 && bank->bank_num == 2 && pin == RK_PC0) {
-+		u32 chip_tag = 0;
++	if (ctrl->type == RK3308 && info->is_rk3308b &&
++	    bank->bank_num == 2 && pin == RK_PC0) {
++		ret = regmap_read(info->regmap_base, RK3308B_GRF_SOC_CON15, &val);
++		if (ret)
++			return ret;
 +
-+		if (!regmap_read(info->regmap_base, 0x800, &chip_tag) &&
-+		    (chip_tag == 0x3308b || chip_tag == 0x3308c)) {
-+			reg = 0x610;
-+			bit = 8;
-+			mask = 0x7;
-+		}
++		if (val & RK3308B_GPIO2C0_SEL_SRC_CTRL)
++			return (val >> RK3308B_GPIO2C0_SEL_SHIFT) &
++			       RK3308B_GPIO2C0_SEL_MASK;
 +	}
 +
  	if (ctrl->type == RK3576) {
  		if ((bank->bank_num == 0) && (pin >= RK_PB4) && (pin <= RK_PB7))
  			reg += 0x1ff4; /* GPIO0_IOC_GPIO0B_IOMUX_SEL_H */
-@@ -1262,6 +1273,21 @@ static int rockchip_set_mux(struct rockchip_pin_bank *bank, int pin, int mux)
+@@ -1262,6 +1282,17 @@ static int rockchip_set_mux(struct rockchip_pin_bank *bank, int pin, int mux)
  	if (bank->recalced_mask & BIT(pin))
  		rockchip_get_recalced_mux(bank, pin, &reg, &bit, &mask);
  
-+	if (ctrl->type == RK3308 && bank->bank_num == 2 && pin == RK_PC0) {
-+		u32 chip_tag = 0;
-+
-+		if (!regmap_read(info->regmap_base, 0x800, &chip_tag) &&
-+		    (chip_tag == 0x3308b || chip_tag == 0x3308c)) {
-+			reg = 0x610;
-+			bit = 8;
-+			mask = 0x7;
-+			if (mux > mask)
-+				return -EINVAL;
-+			data = ((mask | BIT(3)) << (bit + 16)) | BIT(bit + 3) | (mux << bit);
-+			return regmap_write(info->regmap_base, reg, data);
-+		}
++	if (ctrl->type == RK3308 && info->is_rk3308b &&
++	    bank->bank_num == 2 && pin == RK_PC0) {
++		if (mux > RK3308B_GPIO2C0_SEL_MASK)
++			return -EINVAL;
++		data = (RK3308B_GPIO2C0_SEL_MASK << (RK3308B_GPIO2C0_SEL_SHIFT + 16)) |
++		       (RK3308B_GPIO2C0_SEL_SRC_CTRL << 16) |
++		       RK3308B_GPIO2C0_SEL_SRC_CTRL |
++		       (mux << RK3308B_GPIO2C0_SEL_SHIFT);
++		return regmap_write(info->regmap_base, RK3308B_GRF_SOC_CON15, data);
 +	}
 +
  	if (ctrl->type == RK3576) {
  		if ((bank->bank_num == 0) && (pin >= RK_PB4) && (pin <= RK_PB7))
  			reg += 0x1ff4; /* GPIO0_IOC_GPIO0B_IOMUX_SEL_H */
+@@ -4008,6 +4039,15 @@ static int rockchip_pinctrl_probe(struct platform_device *pdev)
+ 		}
+ 	}
+ 
++	if (ctrl->type == RK3308) {
++		u32 chip_tag = 0;
++
++		if (!regmap_read(info->regmap_base, RK3308_GRF_CHIP_TAG,
++				 &chip_tag) &&
++		    (chip_tag == RK3308B_CHIP_TAG ||
++		     chip_tag == RK3308BS_CHIP_TAG))
++			info->is_rk3308b = true;
++	}
++
+ 	/* try to find the optional reference to the pmu syscon */
+ 	node = of_parse_phandle(np, "rockchip,pmu", 0);
+ 	if (node) {
+diff --git a/drivers/pinctrl/pinctrl-rockchip.h b/drivers/pinctrl/pinctrl-rockchip.h
+index 111111111111..222222222222 100644
+--- a/drivers/pinctrl/pinctrl-rockchip.h
++++ b/drivers/pinctrl/pinctrl-rockchip.h
+@@ -467,6 +467,7 @@ struct rockchip_pinctrl {
+ 	struct rockchip_pin_group	*groups;
+ 	unsigned int			ngroups;
+ 	struct rockchip_pmx_func	*functions;
+ 	unsigned int			nfunctions;
++	bool				is_rk3308b;
+ };
+ 
+ #endif
 -- 
 Armbian
