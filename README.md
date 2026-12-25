@@ -70,3 +70,23 @@ Once `#12087`, `#12088`, and `#12089` are merged, you can build directly from up
 ```bash
 ./compile.sh BOARD=qidi-q2 BRANCH=current RELEASE=bookworm BUILD_DESKTOP=no BUILD_MINIMAL=yes KERNEL_CONFIGURE=no
 ```
+
+`qidi-q2.csc` configures `/boot/armbianEnv.txt` automatically (`fdtfile=rockchip/rk3308-qidi-q2.dtb`, `overlays=rk3308-bs`, `extraargs=cma=32M`, `console=both`).
+
+## Post-install (Klipper stack)
+
+After booting the minimal Armbian image (create user `qidi` in `dialout,video,input`):
+
+1. **Klipper + Moonraker + Fluidd** via [KIAUH](https://github.com/dw-0/kiauh):
+   ```bash
+   sudo apt update && sudo apt install -y git ustreamer
+   git clone https://github.com/dw-0/kiauh.git ~/kiauh && ~/kiauh/kiauh.sh
+   ```
+2. **Configs & MCU firmware:** copy `klipper/config/{printer.cfg,macros.cfg,moonraker.conf}` to `~/printer_data/config/`, apply the 2 patches from `klipper/mcu_patches/` to `~/klipper`, and build/flash MCUs using `klipper/main_mcu.config` and `klipper/th_mcu.config` (see [MisterSheikh/Qidi_Q2_Mainline_Klipper](https://github.com/MisterSheikh/Qidi_Q2_Mainline_Klipper)).
+3. **Display UI (480×272 `/dev/fb0` + GT911):** install [HelixScreen](https://github.com/prestonbrown/helixscreen) (lightweight framebuffer UI, no X11/Wayland needed).
+4. **Webcam & safe shutdown:**
+   ```bash
+   sudo cp systemd/ustreamer.service systemd/qidi-safe-shutdown.service /etc/systemd/system/
+   sudo install -m 755 systemd/qidi-safe-shutdown.sh /usr/local/bin/qidi-safe-shutdown.sh
+   sudo systemctl daemon-reload && sudo systemctl enable --now ustreamer qidi-safe-shutdown
+   ```
