@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Use at your own risk.** Flashing a custom bootloader, OS image, or Katapult/Klipper MCU firmware can brick your printer if something goes wrong. Always take a full eMMC backup first and make sure you know how to recover/return to stock using the original Qidi `1.0.1` firmware via Rockchip Maskrom (`rkdeveloptool`) and ST-Link (`0x08000000`) for the MCUs.
 
-Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainline **U-Boot `v2026.10`**, and mainline **Klipper (`f80637c`) + Moonraker + Fluidd + uStreamer** running on the **Qidi Q2** (`X-9-1`, PCB `v 1.0.1 0505`, RK3308B-S, 512 MiB DRAM, 32 GB / 29.14 GiB eMMC).
+Clean mainline Linux (**Armbian Bookworm `7.3.11-current-rockchip64`**), mainline **U-Boot `v2026.10`** (with USB host boot), and mainline **Klipper (`f80637c`) + `numpy` + Moonraker + Fluidd + uStreamer + HelixScreen** running on the **Qidi Q2** (`X-9-1`, PCB `v 1.0.1 0505`, RK3308B-S, 512 MiB DRAM, 32 GB / 29.14 GiB eMMC).
 
 This repository tracks our board configuration, patches prepared for upstream PRs, Klipper configuration, and hardware notes in one place.
 
@@ -25,13 +25,15 @@ This repository tracks our board configuration, patches prepared for upstream PR
 
 ## Repository layout
 
-- `klipper/config/` — calibrated mainline `printer.cfg` and `moonraker.conf`
+- `klipper/config/` — clean mainline `printer.cfg` (uses `/dev/qidi-mcu`), `macros.cfg`, and `moonraker.conf` (printable volume `270×270×256 mm`; higher `position_max` covers endstops and rear wipe/purge chute)
 - `klipper/mcu_patches/` — the only 2 minimal MCU patches needed on top of unpatched mainline `Klipper3d/klipper` (`f80637c`), based on [MisterSheikh/Qidi_Q2_Mainline_Klipper](https://github.com/MisterSheikh/Qidi_Q2_Mainline_Klipper):
   - `0001-q2-gd32f425-usb.patch`
   - `0004-q2-gd32f303-spi2.patch`
 - `klipper/main_mcu.config`, `klipper/th_mcu.config` — Klipper `menuconfig` files for `mcu` and `THR`
-- `systemd/ustreamer.service` — lightweight MJPEG webcam service (`640×480 @ 15 fps`)
-- `build_q2.sh` — Docker build helper for `armbian/build`
+- `scripts/` — `install-uboot.sh` (flash U-Boot `v2026.10` with backup + readback verify), `qidi-install-emmc` (install USB-booted Armbian to internal eMMC), and `qidi-factory-reset` (restore clean defaults from `/usr/share/qidi-q2/defaults/`)
+- `systemd/` — `99-qidi-q2.rules` (`/dev/qidi-mcu`, `/dev/qidi-camera`), `ustreamer.service` (`640×480 @ 15 fps`), and `qidi-safe-shutdown.{service,sh}`
+- `userpatches/customize-image.sh` — preinstalls the full Klipper + `numpy` + Moonraker + Fluidd + uStreamer + HelixScreen stack, tunes `zram` (`lz4`, `75%`/`35%`) for 512 MiB RAM, and cleans caches
+- `build_q2.sh` — Docker build helper for `armbian/build` (syncs overlay and sets `INCLUDE_HOME_DIR=yes`)
 
 ## Upstream PR status
 
@@ -44,7 +46,7 @@ This repository tracks our board configuration, patches prepared for upstream PR
 
 ## Key gotchas
 
-- **Clean GPT image (stock eMMC overwrite):** full Armbian `.img` builds use a clean single-partition GPT layout (`ext4` rootfs + mainline U-Boot at 32 KiB). Flashing it to a stock printer (e.g. via `rkdeveloptool` in Maskrom mode) overwrites the factory Qidi partition table — **back up the full eMMC first**.
+- **Clean 2-partition GPT image (completely replaces stock Qidi eMMC layout):** both the Armbian `.img` and `qidi-install-emmc` use a clean **2-partition GPT layout starting at `16 MiB`** (`p1`: `1 GiB` `ext4` `/boot` labeled `armbi_boot` with `legacy_boot`, `p2`: remaining space `ext4` `/` labeled `armbi_root`, mainline U-Boot `u-boot-rockchip.bin` at sector 64 / `32 KiB`). Installing it completely **overwrites the factory Qidi partition table** (`p1..p8`) — **back up the full eMMC first** if you ever want to return to stock.
 - **Missing `R7=128` (cyan-shifted display):** on `RK3308B-S`, `GRF_SOC_CON15[11]` routes `GPIO2_C0` (`LCDC_D23`) to `[10:8]`; mainline Linux only writes legacy `0x50[1:0]`. Fixed by [armbian/build#12088](https://github.com/armbian/build/pull/12088).
 - **Camera / USB host not detected:** `vbus_host` (`GPIO0_PC5`, active-high) must be enabled via `phy-supply = <&vbus_host>` on `&u2phy_host`. Fixed in [armbian/build#12089](https://github.com/armbian/build/pull/12089) DTS.
 - **MCUs after soft reboot:** main `mcu` (`stm32f407xx` / `GD32F425`) and toolhead `THR` stay powered on 24V and occasionally time out after a Linux soft reboot — a 10s full power cycle brings both MCUs up cleanly.
@@ -76,20 +78,18 @@ Once `#12087`, `#12088`, and `#12089` are merged, you can build directly from up
 
 `qidi-q2.csc` configures `/boot/armbianEnv.txt` automatically (`fdtfile=rockchip/rk3308-qidi-q2.dtb`, `overlays=rk3308-bs`, `extraargs=cma=32M`, `console=both`).
 
-## Post-install (Klipper stack)
+## First boot & installing to eMMC
 
-After booting the minimal Armbian image (create user `qidi` in `dialout,video,input`):
+The image built by `./build_q2.sh` comes with **Klipper (`f80637c` + `python3-numpy`), Moonraker, Fluidd (`nginx` port 80), uStreamer, HelixScreen, `chrony`, `zram` (`lz4`), `qidi-install-emmc`, and `qidi-factory-reset`** preinstalled.
 
-1. **Klipper + Moonraker + Fluidd** via [KIAUH](https://github.com/dw-0/kiauh):
+1. **Flash mainline U-Boot** (once, if still on stock bootloader): `sudo scripts/install-uboot.sh u-boot-rockchip.bin` (backs up the first 16 MiB to a persistent directory and verifies readback SHA-256).
+2. **Flash the `.img` to a USB drive** (`dd if=...img of=/dev/sdX bs=4M conv=fsync status=progress`), insert it into the Q2, and power on. U-Boot `v2026.10` prioritizes USB boot (`usb mmc1 mmc0 pxe dhcp`).
+3. **Configure Wi-Fi on the touchscreen** via HelixScreen (no AP/hotspot needed).
+4. **SSH in** as `qidi` / `qidi` (you will be forced to change the password on first interactive login). Unique SSH host keys are generated on first boot.
+5. **Install from USB to internal eMMC** (wipes the entire eMMC and replaces the stock Qidi partition table with the clean 2-partition GPT layout; pass `--skip-uboot` if you already flashed mainline U-Boot in step 1, otherwise it re-writes and verifies it at sector 64):
    ```bash
-   sudo apt update && sudo apt install -y git ustreamer
-   git clone https://github.com/dw-0/kiauh.git ~/kiauh && ~/kiauh/kiauh.sh
+   sudo /usr/local/bin/qidi-install-emmc
    ```
-2. **Configs & MCU firmware:** copy `klipper/config/{printer.cfg,macros.cfg,moonraker.conf}` to `~/printer_data/config/`, apply the 2 patches from `klipper/mcu_patches/` to `~/klipper`, and build/flash MCUs using `klipper/main_mcu.config` and `klipper/th_mcu.config` (see [MisterSheikh/Qidi_Q2_Mainline_Klipper](https://github.com/MisterSheikh/Qidi_Q2_Mainline_Klipper)).
-3. **Display UI (480×272 `/dev/fb0` + GT911):** install [HelixScreen](https://github.com/prestonbrown/helixscreen) (lightweight framebuffer UI, no X11/Wayland needed).
-4. **Webcam & safe shutdown:**
-   ```bash
-   sudo cp systemd/ustreamer.service systemd/qidi-safe-shutdown.service /etc/systemd/system/
-   sudo install -m 755 systemd/qidi-safe-shutdown.sh /usr/local/bin/qidi-safe-shutdown.sh
-   sudo systemctl daemon-reload && sudo systemctl enable --now ustreamer qidi-safe-shutdown
-   ```
+   Type `WIPE-EMMC` when prompted. Once it prints `[OK] Armbian installed to /dev/mmcblk0!`, power off, unplug the USB flash drive, and power on.
+6. **MCU firmware:** flash Katapult + Klipper using `klipper/main_mcu.config` and `klipper/th_mcu.config` (see [MisterSheikh/Qidi_Q2_Mainline_Klipper](https://github.com/MisterSheikh/Qidi_Q2_Mainline_Klipper)).
+7. **Factory reset:** `sudo /usr/local/bin/qidi-factory-reset` restores clean defaults from `/usr/share/qidi-q2/defaults/` and clears Moonraker/HelixScreen/NetworkManager state (`--wipe-all` also removes gcodes/logs/timelapses).
